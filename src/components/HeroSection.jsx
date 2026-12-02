@@ -17,6 +17,7 @@ const getFrameUrl = (index) => {
 export default function HeroSection({ onEnterDashboard }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
+  const ctxRef = useRef(null);
   const imagesRef = useRef(new Array(TOTAL_FRAMES));
   const lastAvailableFrameRef = useRef(null);
   
@@ -121,6 +122,13 @@ export default function HeroSection({ onEnterDashboard }) {
 
     return () => {
       isCancelled = true;
+      for (let i = 0; i < images.length; i++) {
+        if (images[i] && typeof images[i].close === 'function') {
+          images[i].close();
+        }
+        images[i] = null;
+      }
+      lastAvailableFrameRef.current = null;
     };
   }, []);
 
@@ -129,7 +137,10 @@ export default function HeroSection({ onEnterDashboard }) {
   const drawFrame = (frameIndex) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+    if (!ctxRef.current) {
+      ctxRef.current = canvas.getContext('2d', { alpha: false, desynchronized: true });
+    }
+    const ctx = ctxRef.current;
     if (!ctx) return;
 
     if (canvas.width !== 1920 || canvas.height !== 1080) {
@@ -137,7 +148,22 @@ export default function HeroSection({ onEnterDashboard }) {
       canvas.height = 1080;
     }
 
-    const frame = imagesRef.current[frameIndex] || lastAvailableFrameRef.current;
+    const images = imagesRef.current;
+    let frame = images[frameIndex];
+    if (!frame) {
+      // Search nearest loaded frame for smooth progressive scrubbing
+      for (let offset = 1; offset < 12; offset++) {
+        if (frameIndex - offset >= 0 && images[frameIndex - offset]) {
+          frame = images[frameIndex - offset];
+          break;
+        }
+        if (frameIndex + offset < TOTAL_FRAMES && images[frameIndex + offset]) {
+          frame = images[frameIndex + offset];
+          break;
+        }
+      }
+      if (!frame) frame = lastAvailableFrameRef.current;
+    }
     if (!frame) return;
 
     lastAvailableFrameRef.current = frame;
@@ -150,6 +176,7 @@ export default function HeroSection({ onEnterDashboard }) {
     if (canvas) {
       canvas.width = 1920;
       canvas.height = 1080;
+      ctxRef.current = canvas.getContext('2d', { alpha: false, desynchronized: true });
     }
   }, []);
 
@@ -389,7 +416,7 @@ export default function HeroSection({ onEnterDashboard }) {
         >
           <div className="relative w-12 h-10 rounded-lg overflow-hidden border border-cyan-400/30 bg-slate-900 shrink-0">
             <img 
-              src="/cyber_command_center_4k.png" 
+              src="/cyber_command_center_1080p.webp" 
               alt="Command Center Preview" 
               className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
             />
